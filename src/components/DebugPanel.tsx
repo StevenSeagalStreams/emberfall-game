@@ -4,6 +4,7 @@ import { formatDuration } from '../math/format';
 import { colors, radius, spacing, typography } from './theme';
 
 interface DebugPanelProps {
+  readonly persistent: boolean;
   readonly tickDeltaMs: number;
   readonly lastSavedAt: number | null;
   readonly now: number;
@@ -16,6 +17,7 @@ interface DebugPanelProps {
  * throttled save is actually committing.
  */
 export function DebugPanel({
+  persistent,
   tickDeltaMs,
   lastSavedAt,
   now,
@@ -34,6 +36,12 @@ export function DebugPanel({
         value={sinceSave === null ? 'not yet' : `${formatDuration(sinceSave)} ago`}
       />
       <Row label="Save interval" value={formatDuration(saveIntervalMs)} />
+      {persistent ? null : (
+        <Text style={styles.warning}>
+          Storage unavailable — this run is in memory only and will be lost when the app closes.
+          Use a development build for real saves.
+        </Text>
+      )}
     </View>
   );
 }
@@ -69,6 +77,12 @@ const styles = StyleSheet.create({
   label: {
     ...typography.label,
     color: colors.textFaint,
+  },
+  warning: {
+    ...typography.label,
+    color: colors.ember,
+    marginTop: spacing.xs,
+    lineHeight: 16,
   },
   value: {
     ...typography.mono,

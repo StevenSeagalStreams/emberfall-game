@@ -15,10 +15,25 @@ React Native + Expo (managed) · TypeScript strict · Zustand + `persist` ·
 
 ```bash
 npm install
-npx expo start     # run the app
+npm run web        # play in a browser — no native toolchain needed
 npx tsc --noEmit   # typecheck
 npm test           # 285 Jest tests
 ```
+
+### Expo Go does not work, by design
+
+The locked stack includes `react-native-mmkv`, which is backed by
+`react-native-nitro-modules` — native code that Expo Go does not bundle. No
+version of Expo Go can run this app. The options are:
+
+| How | Command | Persistence |
+| --- | --- | --- |
+| **Browser** (fastest) | `npm run web` | Yes — MMKV uses `localStorage` on web |
+| **Dev build** (real device) | `npx expo run:android` / `run:ios` | Yes — native MMKV |
+
+Storage degrades rather than crashes: if the native module is missing, the game
+runs on an in-memory store and the debug panel says so plainly instead of
+letting saves vanish silently.
 
 ## Architecture
 

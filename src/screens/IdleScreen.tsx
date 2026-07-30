@@ -6,6 +6,7 @@ import { GeneratorCard } from '../components/GeneratorCard';
 import { colors, spacing, typography } from '../components/theme';
 import { formatDecimal } from '../math/format';
 import { gameConfig, useGameStore } from '../store/gameStore';
+import { isPersistenceAvailable } from '../store/mmkvStorage';
 import { selectGatherYield, selectGeneratorRows } from '../store/selectors';
 
 function bulkLabel(option: number): string {
@@ -70,6 +71,7 @@ export function IdleScreen(): ReactNode {
       ) : null}
 
       <DebugPanel
+        persistent={isPersistenceAvailable()}
         tickDeltaMs={lastTickDeltaMs}
         lastSavedAt={lastSavedAt}
         now={Date.now()}

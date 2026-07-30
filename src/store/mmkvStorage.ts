@@ -10,24 +10,78 @@ import { type MMKV, createMMKV } from 'react-native-mmkv';
  * MMKV writes are atomic: a crash mid-write leaves the previous value intact
  * rather than a truncated one, which is the property a save file needs most.
  */
-let instance: MMKV | null = null;
-
-function storage(): MMKV {
-  instance ??= createMMKV({ id: 'emberfall' });
-  return instance;
-}
-
 export interface RawStorage {
   read(key: string): string | null;
   write(key: string, value: string): void;
   clear(key: string): void;
 }
 
+let instance: MMKV | null = null;
+let unavailable = false;
+
+/**
+ * The MMKV instance, or `null` when this runtime cannot provide one.
+ *
+ * MMKV is backed by `react-native-nitro-modules`, so it is absent from any host
+ * that does not bundle that native code — Expo Go most notably. Rather than
+ * crashing on the first save, storage degrades to memory: the game stays fully
+ * playable, it just will not survive a restart. The failure is latched so a
+ * missing module is not re-thrown on every write.
+ */
+function storage(): MMKV | null {
+  if (unavailable) return null;
+  if (instance !== null) return instance;
+  try {
+    instance = createMMKV({ id: 'emberfall' });
+    return instance;
+  } catch {
+    unavailable = true;
+    return null;
+  }
+}
+
+/** False when saves are being kept in memory only, so the UI can say so. */
+export function isPersistenceAvailable(): boolean {
+  return storage() !== null;
+}
+
+const fallbackStore = new Map<string, string>();
+
+/**
+ * MMKV where it exists, an in-memory map where it does not. Both satisfy the
+ * same contract, so nothing above this layer needs to know which it got.
+ */
 export const mmkvStorage: RawStorage = {
-  read: (key) => storage().getString(key) ?? null,
-  write: (key, value) => storage().set(key, value),
+  read: (key) => {
+    const mmkv = storage();
+    if (mmkv === null) return fallbackStore.get(key) ?? null;
+    try {
+      return mmkv.getString(key) ?? null;
+    } catch {
+      return fallbackStore.get(key) ?? null;
+    }
+  },
+  write: (key, value) => {
+    const mmkv = storage();
+    if (mmkv === null) {
+      fallbackStore.set(key, value);
+      return;
+    }
+    try {
+      mmkv.set(key, value);
+    } catch {
+      fallbackStore.set(key, value);
+    }
+  },
   clear: (key) => {
-    storage().remove(key);
+    fallbackStore.delete(key);
+    const mmkv = storage();
+    if (mmkv === null) return;
+    try {
+      mmkv.remove(key);
+    } catch {
+      // Already gone as far as the player is concerned.
+    }
   },
 };
 

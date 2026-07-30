@@ -269,9 +269,19 @@ export const useGameStore = create<GameStore>()(
         ...current,
         game: deserializeGameState(persisted, config, Date.now()),
       }),
-      onRehydrateStorage: () => (store) => {
-        store?.advanceTo(Date.now());
-        useGameStore.setState({ hydrated: true });
+      /**
+       * The storage adapter is synchronous, so zustand hydrates *during*
+       * `create(...)`, when `useGameStore` is still in its temporal dead zone.
+       * Touching it here directly throws, zustand swallows the error, and the
+       * app sits on its loading state forever. Deferring by one microtask runs
+       * after the binding exists, and behaves identically should the storage
+       * ever become asynchronous.
+       */
+      onRehydrateStorage: () => () => {
+        queueMicrotask(() => {
+          useGameStore.setState({ hydrated: true });
+          useGameStore.getState().advanceTo(Date.now());
+        });
       },
     },
   ),

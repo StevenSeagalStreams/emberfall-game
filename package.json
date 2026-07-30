@@ -7,19 +7,24 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
+    "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "test:watch": "jest --watch"
   },
   "dependencies": {
+    "@expo/metro-runtime": "~57.0.7",
     "break_infinity.js": "^2.2.0",
     "expo": "^57.0.8",
     "expo-font": "~57.0.1",
     "expo-status-bar": "~57.0.1",
     "react": "^19.2.3",
+    "react-dom": "^19.2.3",
     "react-native": "^0.86.0",
     "react-native-mmkv": "^4.3.2",
+    "react-native-nitro-modules": "^0.36.1",
     "react-native-safe-area-context": "~5.7.0",
+    "react-native-web": "^0.21.2",
     "zustand": "^5.0.14"
   },
   "devDependencies": {
