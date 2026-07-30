@@ -38,6 +38,7 @@ export interface SerializedStoryState {
   readonly activeNode: string | null;
   readonly flags: Readonly<Record<StoryFlagId, boolean>>;
   readonly history: readonly StoryChoiceRecord[];
+  readonly lastEventTier: number;
 }
 
 export interface SerializedGameState {

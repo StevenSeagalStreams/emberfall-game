@@ -4,11 +4,21 @@ import type { GameState } from '../../types/state';
 import { evaluateCondition } from '../conditions';
 import { applyImmediateEffects } from '../effects';
 import { getRegistry } from '../registry';
+import { buildProceduralNode } from './procedural';
+
+/**
+ * Resolves a node id to its definition. Authored nodes come from config;
+ * procedural ids are re-derived from the id itself, which is why generated
+ * events never need to be stored in the save.
+ */
+export function resolveNode(id: StoryNodeId, config: GameConfig): StoryNode | null {
+  return getRegistry(config).story.get(id) ?? buildProceduralNode(id);
+}
 
 export function getActiveNode(state: GameState, config: GameConfig): StoryNode | null {
   const id = state.story.activeNode;
   if (id === null) return null;
-  return getRegistry(config).story.get(id) ?? null;
+  return resolveNode(id, config);
 }
 
 /** Choices whose `requires` condition currently holds. */

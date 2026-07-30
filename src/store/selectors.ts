@@ -5,7 +5,7 @@ import { generatorRate, productionPerSecond } from '../features/idle/production'
 import { getRegistry } from '../features/registry';
 import { interpolate } from '../features/story/template';
 import { ascensionProgress, canAscend, computeShardGain } from '../features/prestige/prestige';
-import { availableChoices, getActiveNode } from '../features/story/story';
+import { availableChoices, getActiveNode, resolveNode } from '../features/story/story';
 import { getShards } from '../features/resources';
 import { type Modifiers, computeModifiers } from '../features/upgrades/modifiers';
 import { canPurchaseUpgrade, isMaxLevel, upgradeCost } from '../features/upgrades/purchase';
@@ -202,8 +202,8 @@ export function selectStoryLog(
   const chosen = new Map(state.story.history.map((record) => [record.node, record.choice]));
 
   return state.story.seenNodes.flatMap((id) => {
-    const node = registry.story.get(id);
-    if (node === undefined) return [];
+    const node = resolveNode(id, config);
+    if (node === null) return [];
     const choice = node.choices.find((option) => option.id === chosen.get(id));
     return [
       {

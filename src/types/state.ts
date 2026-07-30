@@ -57,6 +57,11 @@ export interface StoryState {
   readonly activeNode: StoryNodeId | null;
   readonly flags: Readonly<Record<StoryFlagId, boolean>>;
   readonly history: readonly StoryChoiceRecord[];
+  /**
+   * Highest milestone tier that has already produced a procedural event this
+   * run. Reset on ascension so each run meets its own events.
+   */
+  readonly lastEventTier: number;
 }
 
 export interface StatsState {

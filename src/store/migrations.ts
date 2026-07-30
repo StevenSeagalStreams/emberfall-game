@@ -11,7 +11,7 @@
  * migration: `deserializeGameState` layers saves onto a state built from the
  * current config, so unknown-to-the-save content arrives at its defaults.
  */
-export const CURRENT_SAVE_VERSION = 1;
+export const CURRENT_SAVE_VERSION = 2;
 
 export type MigrationFn = (state: unknown) => unknown;
 
@@ -34,10 +34,28 @@ const migrateV0ToV1: MigrationFn = (state) => {
   return state;
 };
 
+/**
+ * v2 added `story.lastEventTier`, the marker that keeps procedural milestone
+ * events from re-firing every tick.
+ *
+ * Existing runs start at 0, so a save already deep into a run fires one event
+ * at its current tier and then continues normally — better than silently
+ * skipping that run's events, and it cannot loop because the marker jumps to
+ * the current tier on the first evaluation.
+ */
+const migrateV1ToV2: MigrationFn = (state) => {
+  if (typeof state !== 'object' || state === null || Array.isArray(state)) return state;
+  const save = state as { story?: unknown };
+  const story =
+    typeof save.story === 'object' && save.story !== null && !Array.isArray(save.story)
+      ? (save.story as Record<string, unknown>)
+      : {};
+  return { ...save, story: { ...story, lastEventTier: 0 } };
+};
+
 export const MIGRATIONS: MigrationRegistry = {
   0: migrateV0ToV1,
-  // Later entries look like:
-  //   1: (state) => ({ ...(state as object), newField: 0 }),
+  1: migrateV1ToV2,
 };
 
 export interface MigrationResult {

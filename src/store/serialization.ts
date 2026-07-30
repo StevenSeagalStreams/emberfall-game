@@ -68,6 +68,7 @@ export function serializeGameState(state: GameState): SerializedGameState {
       activeNode: state.story.activeNode,
       flags: { ...state.story.flags },
       history: [...state.story.history],
+      lastEventTier: state.story.lastEventTier,
     },
     stats: { ...state.stats },
     lastTickAt: state.lastTickAt,
@@ -199,6 +200,7 @@ export function deserializeGameState(
       activeNode,
       flags: readFlags(rawStory.flags),
       history: readHistory(rawStory.history),
+      lastEventTier: Math.max(0, Math.floor(readNumber(rawStory.lastEventTier, 0))),
     },
     stats: {
       totalPlayTimeMs: readNumber(rawStats.totalPlayTimeMs, 0),

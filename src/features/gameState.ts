@@ -66,6 +66,7 @@ export function createInitialState(config: GameConfig, now: number): GameState {
       activeNode: null,
       flags: {},
       history: [],
+      lastEventTier: 0,
     },
     stats,
     lastTickAt: now,

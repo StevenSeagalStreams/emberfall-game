@@ -1,4 +1,5 @@
 import { mergeGains } from '../features/idle/production';
+import { applyProceduralEvents } from '../features/story/procedural';
 import { applyStoryTriggers } from '../features/story/triggers';
 import { computeModifiers } from '../features/upgrades/modifiers';
 import { D, type Decimal } from '../math/decimal';
@@ -91,6 +92,7 @@ export function calculateOfflineProgress(
   }
 
   next = applyStoryTriggers(next, config).state;
+  next = applyProceduralEvents(next, config).state;
 
   return {
     state: {

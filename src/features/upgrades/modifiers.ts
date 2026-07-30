@@ -6,6 +6,7 @@ import type { GeneratorId, ResourceId } from '../../types/ids';
 import type { GameState } from '../../types/state';
 import { getRegistry } from '../registry';
 import { getShards } from '../resources';
+import { buildProceduralNode } from '../story/procedural';
 
 /**
  * Every multiplicative bonus in the game, derived fresh from state + config.
@@ -127,7 +128,7 @@ export function computeModifiers(state: GameState, config: GameConfig): Modifier
   }
 
   for (const record of state.story.history) {
-    const node = registry.story.get(record.node);
+    const node = registry.story.get(record.node) ?? buildProceduralNode(record.node);
     const choice = node?.choices.find((option) => option.id === record.choice);
     if (choice === undefined) continue;
     for (const effect of choice.effects) accumulate(target, effect, 1);

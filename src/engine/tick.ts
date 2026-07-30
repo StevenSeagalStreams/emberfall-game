@@ -1,5 +1,6 @@
 import { runAutomation } from '../features/idle/automation';
 import { applyGains, computeGains } from '../features/idle/production';
+import { applyProceduralEvents } from '../features/story/procedural';
 import { applyStoryTriggers } from '../features/story/triggers';
 import { applyUnlocks } from '../features/unlocks';
 import { computeModifiers } from '../features/upgrades/modifiers';
@@ -79,6 +80,9 @@ export function tick(
     const story = applyStoryTriggers(next, config);
     next = story.state;
     triggered = story.triggered;
+    // Procedural milestone events run after authored triggers so a tick that
+    // crosses both delivers the authored beat first.
+    next = applyProceduralEvents(next, config).state;
   }
 
   return {

@@ -132,6 +132,7 @@ export function ascend(
       activeNode: null,
       flags: state.story.flags,
       history: state.story.history,
+      lastEventTier: 0,
     },
     stats: {
       ...state.stats,

@@ -57,21 +57,45 @@ describe('migrateSave', () => {
     expect(migrateSave({}, Number.NaN, registry, 3).incomplete).toBe(true);
   });
 
-  it('migrates v0 (empty or corrupt) to a v1 payload', () => {
+  it('migrates v0 (empty or corrupt) all the way to the current version', () => {
     // v0 means "no usable schema". It resolves to an empty payload, which
-    // `deserializeGameState` turns into exactly the fresh default state.
+    // `deserializeGameState` turns into exactly the fresh default state; later
+    // steps then layer on whatever fields they add.
     for (const junk of [null, 'a string', 42, [], undefined]) {
-      expect(migrateSave(junk, 0).state).toEqual({});
+      const result = migrateSave(junk, 0);
+      expect(result.incomplete).toBe(false);
+      expect(result.toVersion).toBe(CURRENT_SAVE_VERSION);
+      expect(result.state).toEqual({ story: { lastEventTier: 0 } });
     }
-    expect(migrateSave({}, 0).incomplete).toBe(false);
-    expect(migrateSave({}, 0).toVersion).toBe(CURRENT_SAVE_VERSION);
   });
 
   it('carries a salvageable v0 payload forward rather than discarding it', () => {
     const salvageable = { resources: { gold: { amount: '500' } } };
     const result = migrateSave(salvageable, 0);
-    expect(result.state).toEqual(salvageable);
+    expect(result.steps).toBe(CURRENT_SAVE_VERSION);
+    // Original data preserved; only the new field is added.
+    expect(result.state).toMatchObject(salvageable);
+  });
+
+  it('adds the procedural-event marker when upgrading v1 to v2', () => {
+    const v1 = { resources: { gold: { amount: '500' } }, story: { seenNodes: ['intro'] } };
+    const result = migrateSave(v1, 1);
+
+    expect(result.incomplete).toBe(false);
     expect(result.steps).toBe(1);
+    expect(result.state).toEqual({
+      resources: { gold: { amount: '500' } },
+      story: { seenNodes: ['intro'], lastEventTier: 0 },
+    });
+  });
+
+  it('tolerates a v1 save whose story block is missing or malformed', () => {
+    expect(migrateSave({ resources: {} }, 1).state).toEqual({
+      resources: {},
+      story: { lastEventTier: 0 },
+    });
+    expect(migrateSave({ story: 'nope' }, 1).state).toEqual({ story: { lastEventTier: 0 } });
+    expect(migrateSave('not an object', 1).state).toBe('not an object');
   });
 
   it('has a registry covering every version below the current one', () => {
@@ -136,8 +160,10 @@ describe('loadSave', () => {
   });
 
   it('reports a migrated save distinctly from a current one', () => {
+    // A registry covering every step from 0 up to the current version.
     const registry: MigrationRegistry = {
       0: (state) => ({ ...(state as object), migrated: true }),
+      1: (state) => state,
     };
     const old = JSON.stringify({
       version: 0,
