@@ -11,7 +11,8 @@ export function PrestigeScreen(): ReactNode {
   const game = useGameStore((store) => store.game);
   const ascendNow = useGameStore((store) => store.ascendNow);
   const view = selectPrestige(game);
-  const { formatting } = gameConfig;
+  const formatting = useGameStore((store) => store.formatting);
+  
 
   const confirmAscend = (): void => {
     Alert.alert(

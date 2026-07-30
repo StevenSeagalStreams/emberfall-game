@@ -43,6 +43,8 @@ export type EffectDef =
   | { readonly kind: 'globalCostMultiplier'; readonly factor: DecimalString }
   | { readonly kind: 'prestigeGainMultiplier'; readonly factor: DecimalString }
   | { readonly kind: 'offlineEfficiencyBonus'; readonly amount: number }
+  /** Extends how much time away can be credited, in milliseconds. */
+  | { readonly kind: 'offlineCapBonusMs'; readonly ms: number }
   | { readonly kind: 'unlockAutomation'; readonly generator: GeneratorId }
   | { readonly kind: 'grantResource'; readonly resource: ResourceId; readonly amount: DecimalString }
   | { readonly kind: 'setStoryFlag'; readonly flag: StoryFlagId; readonly value: boolean };

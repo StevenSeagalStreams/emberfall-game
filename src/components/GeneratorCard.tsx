@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 import { formatDecimal, formatRate, formatWhole } from '../math/format';
-import { gameConfig } from '../store/gameStore';
+import { useGameStore } from '../store/gameStore';
 import type { GeneratorRow } from '../store/selectors';
 import { Button } from './Button';
 import { colors, radius, resourceColor, spacing, typography } from './theme';
@@ -19,7 +19,8 @@ export function GeneratorCard({
   onBuy,
   onToggleAutomation,
 }: GeneratorCardProps): ReactNode {
-  const { formatting } = gameConfig;
+  const formatting = useGameStore((store) => store.formatting);
+  
   const count = row.bulkCount.gt(0) ? formatWhole(row.bulkCount, formatting) : '0';
   const price = row.bulkCount.gt(0)
     ? formatDecimal(row.bulkCost, formatting)

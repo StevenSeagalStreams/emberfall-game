@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { formatDecimal, formatRate } from '../math/format';
-import { gameConfig } from '../store/gameStore';
+import { useGameStore } from '../store/gameStore';
 import type { ResourceRow } from '../store/selectors';
 import { colors, radius, resourceColor, spacing, typography } from './theme';
 
@@ -11,6 +11,7 @@ interface ResourceBarProps {
 
 /** The persistent header: every unlocked resource, its balance and its rate. */
 export function ResourceBar({ rows }: ResourceBarProps): ReactNode {
+  const formatting = useGameStore((store) => store.formatting);
   return (
     <View style={styles.container}>
       {rows.map((row) => (
@@ -18,10 +19,10 @@ export function ResourceBar({ rows }: ResourceBarProps): ReactNode {
           <Text style={styles.icon}>{row.def.icon}</Text>
           <View style={styles.values}>
             <Text style={[styles.amount, { color: resourceColor(row.def.id) }]}>
-              {formatDecimal(row.amount, gameConfig.formatting)}
+              {formatDecimal(row.amount, formatting)}
             </Text>
             <Text style={styles.rate}>
-              {row.perSecond.gt(0) ? formatRate(row.perSecond, gameConfig.formatting) : row.def.shortName}
+              {row.perSecond.gt(0) ? formatRate(row.perSecond, formatting) : row.def.shortName}
             </Text>
           </View>
         </View>

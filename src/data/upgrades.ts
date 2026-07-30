@@ -18,6 +18,9 @@ export const UPGRADE_IDS = {
   deepMemory: 'deepMemory',
   slowBurn: 'slowBurn',
   frugalForge: 'frugalForge',
+  deepCoffers: 'deepCoffers',
+  eternalTinder: 'eternalTinder',
+  eternalForge: 'eternalForge',
   covenantOfAsh: 'covenantOfAsh',
 } as const;
 
@@ -204,6 +207,52 @@ export const UPGRADES: readonly UpgradeDef[] = [
     effects: [{ kind: 'globalCostMultiplier', factor: '0.95' }],
     unlock: { kind: 'prestigeCountAtLeast', count: 2 },
     requires: [],
+    persistent: true,
+  },
+
+  {
+    id: UPGRADE_IDS.deepCoffers,
+    name: 'Deep Coffers',
+    description: 'The valley holds its heat 2 hours longer while you are away, per level.',
+    category: 'prestige',
+    cost: { kind: 'exponential', resource: RESOURCE_IDS.shard, base: '4', growth: '2.4' },
+    maxLevel: 8,
+    effects: [{ kind: 'offlineCapBonusMs', ms: 7_200_000 }],
+    unlock: { kind: 'prestigeCountAtLeast', count: 1 },
+    requires: [],
+    persistent: true,
+  },
+  {
+    id: UPGRADE_IDS.eternalTinder,
+    name: 'Eternal Tinder',
+    description:
+      'Wicklings and Ashwrights tend themselves in every run from now on, without ' +
+      'having to re-earn the ritual.',
+    category: 'prestige',
+    cost: { kind: 'exponential', resource: RESOURCE_IDS.shard, base: '10', growth: '1' },
+    maxLevel: 1,
+    effects: [
+      { kind: 'unlockAutomation', generator: GENERATOR_IDS.wickling },
+      { kind: 'unlockAutomation', generator: GENERATOR_IDS.ashwright },
+    ],
+    unlock: { kind: 'prestigeCountAtLeast', count: 1 },
+    requires: [],
+    persistent: true,
+  },
+  {
+    id: UPGRADE_IDS.eternalForge,
+    name: 'Eternal Forge',
+    description: 'The upper tiers keep working across every world you burn.',
+    category: 'prestige',
+    cost: { kind: 'exponential', resource: RESOURCE_IDS.shard, base: '40', growth: '1' },
+    maxLevel: 1,
+    effects: [
+      { kind: 'unlockAutomation', generator: GENERATOR_IDS.cinderChoir },
+      { kind: 'unlockAutomation', generator: GENERATOR_IDS.pyreWarden },
+      { kind: 'unlockAutomation', generator: GENERATOR_IDS.emberforge },
+    ],
+    unlock: { kind: 'prestigeCountAtLeast', count: 3 },
+    requires: [UPGRADE_IDS.eternalTinder],
     persistent: true,
   },
 

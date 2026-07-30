@@ -16,10 +16,11 @@ import {
 } from '../store/selectors';
 import { IdleScreen } from './IdleScreen';
 import { PrestigeScreen } from './PrestigeScreen';
+import { SettingsScreen } from './SettingsScreen';
 import { StoryLogScreen } from './StoryLogScreen';
 import { UpgradesScreen } from './UpgradesScreen';
 
-type TabKey = 'idle' | 'upgrades' | 'prestige' | 'story';
+type TabKey = 'idle' | 'upgrades' | 'prestige' | 'story' | 'settings';
 
 /**
  * Root screen. Owns the tab selection and the two modal interrupts; all game
@@ -46,6 +47,7 @@ export function GameScreen(): ReactNode {
     { key: 'upgrades', label: 'Craft', icon: '⚒', badge: affordableUpgrades },
     { key: 'prestige', label: 'Ascend', icon: '◈', badge: canAscend ? 1 : 0 },
     { key: 'story', label: 'Record', icon: '📖' },
+    { key: 'settings', label: 'Settings', icon: '⚙' },
   ];
 
   return (
@@ -61,6 +63,7 @@ export function GameScreen(): ReactNode {
             {tab === 'upgrades' ? <UpgradesScreen /> : null}
             {tab === 'prestige' ? <PrestigeScreen /> : null}
             {tab === 'story' ? <StoryLogScreen /> : null}
+            {tab === 'settings' ? <SettingsScreen /> : null}
           </>
         )}
       </View>

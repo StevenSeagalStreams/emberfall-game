@@ -14,7 +14,8 @@ function bulkLabel(option: number): string {
 
 export function IdleScreen(): ReactNode {
   const game = useGameStore((store) => store.game);
-  const bulkBuy = useGameStore((store) => store.bulkBuy);
+  const bulkBuy = useGameStore((store) => store.preferences.bulkBuy);
+  const formatting = useGameStore((store) => store.formatting);
   const buyGenerator = useGameStore((store) => store.buyGenerator);
   const setBulkBuy = useGameStore((store) => store.setBulkBuy);
   const toggleAutomation = useGameStore((store) => store.toggleAutomation);
@@ -30,7 +31,7 @@ export function IdleScreen(): ReactNode {
       <View style={styles.gatherBlock}>
         <Button
           label="Gather"
-          sublabel={`+${formatDecimal(gatherYield, gameConfig.formatting)}`}
+          sublabel={`+${formatDecimal(gatherYield, formatting)}`}
           onPress={gather}
           accessibilityHint="Adds embers by hand"
         />

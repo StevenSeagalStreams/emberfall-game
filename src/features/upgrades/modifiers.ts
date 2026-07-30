@@ -24,6 +24,8 @@ export interface Modifiers {
   readonly costByGenerator: ReadonlyMap<GeneratorId, Decimal>;
   readonly prestigeGain: Decimal;
   readonly offlineEfficiencyBonus: number;
+  /** Added to `offline.maxElapsedMs` before capping. */
+  readonly offlineCapBonusMs: number;
   readonly automationUnlocked: ReadonlySet<GeneratorId>;
 }
 
@@ -37,6 +39,7 @@ interface MutableModifiers {
   costByGenerator: Map<GeneratorId, Decimal>;
   prestigeGain: Decimal;
   offlineEfficiencyBonus: number;
+  offlineCapBonusMs: number;
   automationUnlocked: Set<GeneratorId>;
 }
 
@@ -51,6 +54,7 @@ function emptyModifiers(): MutableModifiers {
     costByGenerator: new Map(),
     prestigeGain: ONE,
     offlineEfficiencyBonus: 0,
+    offlineCapBonusMs: 0,
     automationUnlocked: new Set(),
   };
 }
@@ -107,6 +111,9 @@ function accumulate(target: MutableModifiers, effect: EffectDef, level: number):
     case 'offlineEfficiencyBonus':
       target.offlineEfficiencyBonus += effect.amount * level;
       return;
+    case 'offlineCapBonusMs':
+      target.offlineCapBonusMs += effect.ms * level;
+      return;
     case 'unlockAutomation':
       target.automationUnlocked.add(effect.generator);
       return;
@@ -116,7 +123,31 @@ function accumulate(target: MutableModifiers, effect: EffectDef, level: number):
   }
 }
 
+/**
+ * Modifiers are derived on every read, and the UI reads them many times per
+ * frame (every card, every selector). Because `GameState` is immutable and
+ * replaced wholesale each tick, caching on the state object itself is exact: a
+ * hit means nothing feeding the calculation has changed. Entries are collected
+ * as soon as the state they describe becomes unreachable, so the cache cannot
+ * grow with playtime.
+ */
+const modifierCache = new WeakMap<GameState, WeakMap<GameConfig, Modifiers>>();
+
 export function computeModifiers(state: GameState, config: GameConfig): Modifiers {
+  const byConfig = modifierCache.get(state);
+  const cached = byConfig?.get(config);
+  if (cached !== undefined) return cached;
+
+  const computed = computeModifiersUncached(state, config);
+  if (byConfig === undefined) {
+    modifierCache.set(state, new WeakMap<GameConfig, Modifiers>([[config, computed]]));
+  } else {
+    byConfig.set(config, computed);
+  }
+  return computed;
+}
+
+function computeModifiersUncached(state: GameState, config: GameConfig): Modifiers {
   const registry = getRegistry(config);
   const target = emptyModifiers();
 

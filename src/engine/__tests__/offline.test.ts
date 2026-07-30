@@ -164,3 +164,54 @@ describe('calculateOfflineProgress', () => {
     expect(result.state.stats.lastOfflineMs).toBe(120_000);
   });
 });
+
+describe('offline cap upgrades', () => {
+  /** A config with a shard upgrade that extends the offline cap by 1 hour. */
+  const withCapUpgrade = {
+    ...config,
+    upgrades: [
+      ...config.upgrades,
+      {
+        id: 'deepCoffers',
+        name: 'Deep Coffers',
+        description: 'Extends the offline cap.',
+        category: 'prestige' as const,
+        cost: { kind: 'exponential' as const, resource: 'meta', base: '1', growth: '2' },
+        maxLevel: 5,
+        effects: [{ kind: 'offlineCapBonusMs' as const, ms: 3_600_000 }],
+        unlock: null,
+        requires: [],
+        persistent: true,
+      },
+    ],
+  };
+
+  it('credits no more than the base cap without the upgrade', () => {
+    const state = withGenerator(freshState(withCapUpgrade), 'g1', 1);
+    const result = calculateOfflineProgress(state, 86_400_000, withCapUpgrade);
+    expect(result.creditedMs).toBe(withCapUpgrade.offline.maxElapsedMs);
+  });
+
+  it('extends the cap by one hour per level', () => {
+    const base = withGenerator(freshState(withCapUpgrade), 'g1', 1);
+    const upgraded = withUpgrade(base, 'deepCoffers', 3);
+    const result = calculateOfflineProgress(upgraded, 86_400_000, withCapUpgrade);
+    expect(result.creditedMs).toBe(withCapUpgrade.offline.maxElapsedMs + 3 * 3_600_000);
+  });
+
+  it('credits more production for the same absence', () => {
+    const base = withGenerator(freshState(withCapUpgrade), 'g1', 1);
+    const upgraded = withUpgrade(base, 'deepCoffers', 2);
+    const plain = calculateOfflineProgress(base, 86_400_000, withCapUpgrade);
+    const extended = calculateOfflineProgress(upgraded, 86_400_000, withCapUpgrade);
+    expect(amountOf(extended.state, 'gold').gt(amountOf(plain.state, 'gold'))).toBe(true);
+  });
+
+  it('still reports the leftover as discarded', () => {
+    const upgraded = withUpgrade(withGenerator(freshState(withCapUpgrade), 'g1', 1), 'deepCoffers', 1);
+    const away = 86_400_000;
+    const result = calculateOfflineProgress(upgraded, away, withCapUpgrade);
+    expect(result.discardedMs).toBe(away - result.creditedMs);
+    expect(result.discardedMs).toBeGreaterThan(0);
+  });
+});

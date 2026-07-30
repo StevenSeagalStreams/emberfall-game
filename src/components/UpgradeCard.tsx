@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { formatDecimal } from '../math/format';
-import { gameConfig } from '../store/gameStore';
+import { useGameStore } from '../store/gameStore';
 import type { UpgradeRow } from '../store/selectors';
 import { Button } from './Button';
 import { colors, radius, spacing, typography } from './theme';
@@ -18,6 +18,7 @@ function levelLabel(level: number, maxLevel: number): string {
 }
 
 export function UpgradeCard({ row, onBuy }: UpgradeCardProps): ReactNode {
+  const formatting = useGameStore((store) => store.formatting);
   const label = levelLabel(row.level, row.def.maxLevel);
 
   return (
@@ -33,7 +34,7 @@ export function UpgradeCard({ row, onBuy }: UpgradeCardProps): ReactNode {
       ) : (
         <Button
           label="Purchase"
-          sublabel={formatDecimal(row.cost, gameConfig.formatting)}
+          sublabel={formatDecimal(row.cost, formatting)}
           onPress={onBuy}
           disabled={!row.affordable}
           tone={row.def.category === 'prestige' ? 'neutral' : 'primary'}

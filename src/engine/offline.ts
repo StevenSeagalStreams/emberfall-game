@@ -64,7 +64,9 @@ export function calculateOfflineProgress(
     return emptyResult(state, Number.isFinite(elapsedMs) ? Math.max(elapsedMs, 0) : 0, efficiency);
   }
 
-  const creditedMs = Math.min(elapsedMs, config.offline.maxElapsedMs);
+  // Cap upgrades extend how much time away is worth crediting.
+  const maxElapsedMs = config.offline.maxElapsedMs + Math.max(modifiers.offlineCapBonusMs, 0);
+  const creditedMs = Math.min(elapsedMs, maxElapsedMs);
   const stepMs = Math.min(
     Math.max(config.offline.stepMs, Math.ceil(creditedMs / config.offline.maxSteps)),
     config.time.maxTickMs,

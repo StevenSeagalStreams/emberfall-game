@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { formatDecimal, formatDuration, formatPercent } from '../math/format';
-import { gameConfig } from '../store/gameStore';
-import type { OfflineSummary } from '../store/gameStore';
+import { type OfflineSummary, gameConfig, useGameStore } from '../store/gameStore';
 import { Button } from './Button';
 import { colors, radius, resourceColor, spacing, typography } from './theme';
 
@@ -16,6 +15,7 @@ interface OfflineModalProps {
  * cap discarded, rather than quietly rounding the difference away.
  */
 export function OfflineModal({ summary, onAcknowledge }: OfflineModalProps): ReactNode {
+  const formatting = useGameStore((store) => store.formatting);
   if (summary === null) return null;
   const gains = [...summary.gains.entries()];
   const nameOf = (id: string): string =>
@@ -36,7 +36,7 @@ export function OfflineModal({ summary, onAcknowledge }: OfflineModalProps): Rea
                 <View key={id} style={styles.gainRow}>
                   <Text style={styles.gainLabel}>{nameOf(id)}</Text>
                   <Text style={[styles.gainValue, { color: resourceColor(id) }]}>
-                    +{formatDecimal(amount, gameConfig.formatting)}
+                    +{formatDecimal(amount, formatting)}
                   </Text>
                 </View>
               ))
@@ -48,7 +48,7 @@ export function OfflineModal({ summary, onAcknowledge }: OfflineModalProps): Rea
           {summary.discardedMs > 0 ? (
             <Text style={styles.capped}>
               {formatDuration(summary.discardedMs)} beyond the{' '}
-              {formatDuration(gameConfig.offline.maxElapsedMs)} cap was not counted.
+              {formatDuration(summary.capMs)} cap was not counted.
             </Text>
           ) : null}
 

@@ -17,7 +17,7 @@ React Native + Expo (managed) · TypeScript strict · Zustand + `persist` ·
 npm install
 npx expo start     # run the app
 npx tsc --noEmit   # typecheck
-npm test           # 214 Jest tests
+npm test           # 285 Jest tests
 ```
 
 ## Architecture
@@ -38,6 +38,44 @@ src/
   hooks/      useGameLoop — drives the engine, holds no game logic
   types/      shared interfaces
 ```
+
+## Procedural events
+
+Beyond the authored chapters, each run generates milestone events. Selection is
+seeded by `(rebirthCount, milestoneTier)` and nothing else, so a run always
+meets the same events in the same order — reproducible in tests and stable
+across reloads — while different runs diverge.
+
+Generated events are **not stored**. The node id `proc:{run}:{tier}` *is* the
+seed, so the event is re-derived on demand. Saves stay small and retuning the
+tables in `src/data/events.ts` retroactively applies to existing saves, exactly
+as it does for every other piece of derived data.
+
+`Math.random()` appears nowhere in the codebase; `src/math/rng.ts` is a
+mulberry32 generator that takes its seed as an argument.
+
+## Save export/import
+
+Settings offers a pasteable `EMBERFALL-…` string: the ordinary save JSON,
+base64 encoded so it survives copy/paste through apps that mangle quotes and
+newlines. It is *encoding, not encryption* — anyone can decode and edit it,
+which is why import re-validates everything rather than trusting it.
+
+Import is all-or-nothing. Anything short of a clean load returns no state at
+all and leaves the current run untouched: silently falling back to "a fresh
+game" while overwriting a live save would be the worst possible outcome.
+
+## Performance
+
+Measured on the shipping config, not assumed:
+
+- `computeModifiers` is memoised on the state object (a `WeakMap`, exact
+  because state is immutable and replaced each tick): **13.5µs → 0.5µs**. The
+  UI reads it many times per render, so this is the hot path.
+- `serializeGameState` costs **25µs**. Zustand's `persist` runs it on every
+  `set`, i.e. 4x/second — about 0.01% of a core. It was worth measuring before
+  optimising; it did not need optimising. Disk writes are throttled separately
+  to once per 10s and flushed on backgrounding.
 
 ### The rules this codebase actually enforces
 
@@ -123,10 +161,11 @@ the device clock back and forth cannot be farmed.
 
 ## Tests
 
-214 Jest tests, concentrated on the risky parts: Decimal precision and
+285 Jest tests, concentrated on the risky parts: Decimal precision and
 serialization, number formatting, cost-curve inversion (`bulkCost` and
 `maxAffordable` are checked as exact inverses), tick determinism, offline
-catch-up, prestige, save migration, and the architecture rules above.
+catch-up, prestige, save migration, seeded-RNG reproducibility, save
+export/import, and the architecture rules above.
 
 Engine tests run against a small fixture config in `src/testing/`, not the
 shipping balance data — retuning the game cannot turn a determinism regression

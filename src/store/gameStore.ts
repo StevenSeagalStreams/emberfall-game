@@ -11,12 +11,22 @@ import { dismissActiveNode, resolveChoice } from '../features/story/story';
 import { computeModifiers } from '../features/upgrades/modifiers';
 import { purchaseUpgrade } from '../features/upgrades/purchase';
 import type { Decimal } from '../math/decimal';
+import type { FormattingConfigDef, NumberNotation } from '../types/defs';
 import type { GeneratorId, ResourceId, StoryChoiceId, UpgradeId } from '../types/ids';
 import type { SerializedGameState } from '../types/save';
 import type { GameState } from '../types/state';
 import { CURRENT_SAVE_VERSION, migrateSave } from './migrations';
 import { createThrottledStorage, mmkvStorage } from './mmkvStorage';
+import {
+  PREFERENCES_KEY,
+  type Preferences,
+  defaultPreferences,
+  deserializePreferences,
+  formattingFor,
+  serializePreferences,
+} from './preferences';
 import { deserializeGameState, serializeGameState } from './serialization';
+import { exportSave, type ImportOutcome, importSave } from './transfer';
 
 const config = GAME_CONFIG;
 
@@ -24,6 +34,8 @@ export interface OfflineSummary {
   readonly creditedMs: number;
   readonly discardedMs: number;
   readonly efficiency: number;
+  /** The cap actually in force, including shard upgrades that extend it. */
+  readonly capMs: number;
   readonly gains: ReadonlyMap<ResourceId, Decimal>;
 }
 
@@ -32,8 +44,15 @@ export interface GameStore {
   readonly hydrated: boolean;
   /** Set when a returning player has offline gains they have not seen yet. */
   readonly pendingOffline: OfflineSummary | null;
-  /** UI preference: how many units the buy buttons purchase at once. */
-  readonly bulkBuy: number;
+  /**
+   * Display preferences. Stored separately from the save, so changing one
+   * never needs a save migration.
+   */
+  readonly preferences: Preferences;
+  /** Formatting config derived from the notation preference. */
+  readonly formatting: FormattingConfigDef;
+  /** Outcome of the most recent import attempt, for the settings screen. */
+  readonly lastImport: ImportOutcome | null;
   /** Debug telemetry: milliseconds integrated by the most recent advance. */
   readonly lastTickDeltaMs: number;
   /** Debug telemetry: wall-clock stamp of the last committed save, if any. */
@@ -48,6 +67,9 @@ export interface GameStore {
   dismissStory(): void;
   ascendNow(now?: number): void;
   setBulkBuy(option: number): void;
+  setNotation(notation: NumberNotation): void;
+  exportSaveString(): string;
+  importSaveString(input: string): boolean;
   acknowledgeOffline(): void;
   hardReset(now?: number): void;
   saveNow(): void;
@@ -55,11 +77,30 @@ export interface GameStore {
 
 const throttled = createThrottledStorage(mmkvStorage, config.persistence.saveIntervalMs);
 
-function toSummary(offline: OfflineResult): OfflineSummary {
+const loadedPreferences: Preferences = (() => {
+  try {
+    return deserializePreferences(mmkvStorage.read(PREFERENCES_KEY), config);
+  } catch {
+    // Storage is unavailable (e.g. before native init); defaults are fine.
+    return defaultPreferences(config);
+  }
+})();
+
+function persistPreferences(preferences: Preferences): void {
+  try {
+    mmkvStorage.write(PREFERENCES_KEY, serializePreferences(preferences));
+  } catch {
+    // A preference that fails to save is a cosmetic loss, never a fatal one.
+  }
+}
+
+function toSummary(offline: OfflineResult, state: GameState): OfflineSummary {
+  const bonus = Math.max(computeModifiers(state, config).offlineCapBonusMs, 0);
   return {
     creditedMs: offline.creditedMs,
     discardedMs: offline.discardedMs,
     efficiency: offline.efficiency,
+    capMs: config.offline.maxElapsedMs + bonus,
     gains: offline.gains,
   };
 }
@@ -116,7 +157,9 @@ export const useGameStore = create<GameStore>()(
       game: createInitialState(config, Date.now()),
       hydrated: false,
       pendingOffline: null,
-      bulkBuy: config.bulkBuy.defaultOption,
+      preferences: loadedPreferences,
+      formatting: formattingFor(config, loadedPreferences),
+      lastImport: null,
       lastTickDeltaMs: 0,
       lastSavedAt: null,
 
@@ -128,7 +171,7 @@ export const useGameStore = create<GameStore>()(
           lastSavedAt: throttled.lastWriteAt(),
           pendingOffline:
             result.offline !== null && result.offline.applied
-              ? toSummary(result.offline)
+              ? toSummary(result.offline, result.state)
               : get().pendingOffline,
         });
       },
@@ -140,7 +183,7 @@ export const useGameStore = create<GameStore>()(
 
       buyGenerator: (id, count) => {
         const { game } = get();
-        const requested = count ?? get().bulkBuy;
+        const requested = count ?? get().preferences.bulkBuy;
         const modifiers = computeModifiers(game, config);
         const result = purchaseGenerator(game, config, id, requested, modifiers);
         if (result.state !== game) set({ game: result.state });
@@ -171,7 +214,30 @@ export const useGameStore = create<GameStore>()(
       },
 
       setBulkBuy: (option) => {
-        set({ bulkBuy: option });
+        const preferences = { ...get().preferences, bulkBuy: option };
+        persistPreferences(preferences);
+        set({ preferences });
+      },
+
+      setNotation: (notation) => {
+        const preferences = { ...get().preferences, notation };
+        persistPreferences(preferences);
+        set({ preferences, formatting: formattingFor(config, preferences) });
+      },
+
+      exportSaveString: () => exportSave(get().game, Date.now()),
+
+      importSaveString: (input) => {
+        const result = importSave(input, config, Date.now());
+        if (result.state === null) {
+          set({ lastImport: result.outcome });
+          return false;
+        }
+        // Replace wholesale and flush immediately: a half-applied import would
+        // be worse than a refused one.
+        set({ game: result.state, pendingOffline: null, lastImport: result.outcome });
+        throttled.flush();
+        return true;
       },
 
       acknowledgeOffline: () => {
@@ -191,8 +257,8 @@ export const useGameStore = create<GameStore>()(
       name: config.persistence.storageKey,
       version: CURRENT_SAVE_VERSION,
       storage: saveStorage,
-      // Only the game state is persisted; `hydrated`, `pendingOffline` and the
-      // bulk-buy preference are session concerns.
+      // Only the game state is persisted here; preferences live under their
+      // own key and session flags are not persisted at all.
       partialize: (store) => serializeGameState(store.game),
       /**
        * Persisted values are strings, never `Decimal`. Reviving here — instead
